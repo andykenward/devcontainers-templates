@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/andykenward/devcontainers-templates/compare/template-v2.0.0...template-v2.1.0) (2026-12-02)
+
+
+### Features
+
+* **template:** add opt-in agent sandbox options ([#45](https://github.com/andykenward/devcontainers-templates/issues/45)) ([255df32](https://github.com/andykenward/devcontainers-templates/commit/255df32d86690090beae7dd7d4d1e93603a46750))
+
 ## [2.0.0](https://github.com/andykenward/devcontainers-templates/compare/template-v1.3.0...template-v2.0.0) (2026-11-08)
 
 

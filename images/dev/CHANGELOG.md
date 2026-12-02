@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/andykenward/devcontainers-templates/compare/image-v1.3.1...image-v1.3.2) (2026-12-02)
+
+
+### Dependencies
+
+* Bump devcontainers/base in /images/dev/.devcontainer ([#42](https://github.com/andykenward/devcontainers-templates/issues/42)) ([3d4a3d6](https://github.com/andykenward/devcontainers-templates/commit/3d4a3d6c42e6c5b3705c65918f45fe4e755eb90f))
+
 ## [1.3.1](https://github.com/andykenward/devcontainers-templates/compare/image-v1.3.0...image-v1.3.1) (2026-11-15)
 
 
