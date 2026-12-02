@@ -170,6 +170,12 @@ jobs:
           mkdir -p digests
           echo "$digest" > "digests/${ARCH}"
 
+      # Ubuntu 24.04 hosts stop unprivileged processes from mapping user IDs in
+      # a new user namespace, which the template test's agent sandbox checks
+      # need. Same step as in test.yaml.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       # The template test against the image just pushed, before any tag points
       # at it: rebuilds pick up new mise, Starship, gh, zizmor and Node releases
       # that no PR has tested, and the Dockerfile only checks --version. The
