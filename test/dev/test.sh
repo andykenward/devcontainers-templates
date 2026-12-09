@@ -39,7 +39,13 @@ check "node"   node --version
 check "npm"    npm --version
 check "claude" claude --version
 check "gh"     gh --version
-check "/usr/bin/git is the newer git" test "$(/usr/bin/git --version)" = "$(git --version)"
+# The gh feature's apt install runs after the Dockerfile's diversion of /usr/bin/git.
+usr_bin_git_is_newer() {
+  local target; target="$(readlink -f /usr/bin/git)"
+  [ "$target" = "$(readlink -f /usr/local/bin/git)" ] || { echo "/usr/bin/git is $target"; return 1; }
+  /usr/bin/git --version
+}
+check "/usr/bin/git is the newer git" usr_bin_git_is_newer
 check "zizmor" zizmor --version
 check "node via interactive zsh"  zsh -ic 'node --version'
 check "node via interactive bash" bash -ic 'node --version'
