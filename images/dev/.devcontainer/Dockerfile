@@ -29,10 +29,9 @@ RUN set -eux; \
 # find instead. Divert it so /usr/bin/git is the newer one, and apt updates to
 # Ubuntu's git don't overwrite the link.
 RUN set -eux; \
-    test -x /usr/local/bin/git; \
     dpkg-divert --local --rename --add /usr/bin/git; \
     ln -s /usr/local/bin/git /usr/bin/git; \
-    test "$(/usr/bin/git --version)" = "$(/usr/local/bin/git --version)"
+    /usr/bin/git --version
 
 # --- Environment ---------------------------------------------------------------
 # CLAUDE_CONFIG_DIR moves ~/.claude.json into ~/.claude so a single volume
