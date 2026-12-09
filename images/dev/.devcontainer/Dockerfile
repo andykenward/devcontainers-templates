@@ -23,6 +23,16 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends mise; \
     apt-get clean; rm -rf /var/lib/apt/lists/*
 
+# --- One git ------------------------------------------------------------------
+# The base image builds a newer git into /usr/local, but Ubuntu's git package
+# (which the apt gh needs) leaves an older /usr/bin/git that tools such as GitLens
+# find instead. Divert it so /usr/bin/git is the newer one, and apt updates to
+# Ubuntu's git don't overwrite the link.
+RUN set -eux; \
+    dpkg-divert --local --rename --add /usr/bin/git; \
+    ln -s /usr/local/bin/git /usr/bin/git; \
+    /usr/bin/git --version
+
 # --- Environment ---------------------------------------------------------------
 # CLAUDE_CONFIG_DIR moves ~/.claude.json into ~/.claude so a single volume
 # persists Claude Code's login, settings and history across rebuilds.
