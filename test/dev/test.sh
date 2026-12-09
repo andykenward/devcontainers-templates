@@ -39,6 +39,8 @@ check "node"   node --version
 check "npm"    npm --version
 check "claude" claude --version
 check "gh"     gh --version
+# One git: Ubuntu's /usr/bin/git is diverted to the base image's newer git.
+check "/usr/bin/git is the newer git" test "$(/usr/bin/git --version)" = "$(git --version)"
 check "zizmor" zizmor --version
 check "node via interactive zsh"  zsh -ic 'node --version'
 check "node via interactive bash" bash -ic 'node --version'
