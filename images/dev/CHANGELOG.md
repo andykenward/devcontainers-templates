@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.3](https://github.com/andykenward/devcontainers-templates/compare/image-v1.3.2...image-v1.3.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **image:** use the newer git for /usr/bin/git ([#56](https://github.com/andykenward/devcontainers-templates/issues/56)) ([839e603](https://github.com/andykenward/devcontainers-templates/commit/839e603b3caae2c58c57ef5ff591527798ccbe5b))
+
 ## [1.3.2](https://github.com/andykenward/devcontainers-templates/compare/image-v1.3.1...image-v1.3.2) (2026-12-02)
 
 
