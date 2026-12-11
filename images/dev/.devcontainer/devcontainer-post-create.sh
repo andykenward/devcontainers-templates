@@ -66,8 +66,9 @@ claude_checksum() {
 }
 # Downloads release $1's compressed build into the cache, checking it and the
 # binary it unpacks to, which is cut at the published size as the official
-# installer does. Under its own temporary name, as containers that share the
-# volume can create at the same time.
+# installer does. zstd dies of SIGPIPE when that cut stops the stream early, so
+# its exit status is ignored and the checksum decides. Under its own temporary
+# name, as containers that share the volume can create at the same time.
 cache_claude_code() {
   local tmp sum size ok=0
   read -r sum size < <(curl -fsSL "$claude_releases/$1/manifest.json" |
@@ -76,9 +77,9 @@ cache_claude_code() {
   mkdir -p "$claude_cache" && tmp="$(mktemp "$claude_cache/.download.XXXXXX")" || return 1
   curl -fsSL -o "$tmp.zst" "$claude_releases/$1/$claude_platform/claude.zst" &&
     sha256sum -c --status <<<"$(claude_checksum "$1" manifest.zst.json)  $tmp.zst" 2>/dev/null &&
-    zstd -dqc "$tmp.zst" | head -c "$size" >"$tmp" &&
+    { zstd -dqc "$tmp.zst" || true; } | head -c "$size" >"$tmp" &&
     sha256sum -c --status <<<"$sum  $tmp" 2>/dev/null &&
-    chmod +x "$tmp" && mv "$tmp" "$claude_cache/claude-$1-$claude_platform" || ok=1
+    chmod 755 "$tmp" && mv "$tmp" "$claude_cache/claude-$1-$claude_platform" || ok=1
   rm -f "$tmp" "$tmp.zst"
   return "$ok"
 }
@@ -94,12 +95,13 @@ install_claude_code() {
     else
       cache_claude_code "$version" || cached=""
     fi
-    # Made executable (a restored volume can lose the bit) and marked as just
-    # used, so another container's cleanup keeps it. chmod fails, and touch -c
-    # creates nothing, if that cleanup removed it after the check. Run from the
-    # cache folder, as the official installer runs it from its own, with the
-    # target as given: "stable" also sets the auto-updater's channel.
-    if [ -n "$cached" ] && chmod +x "$cached" 2>/dev/null && touch -c "$cached" &&
+    # Made readable and executable by all (mktemp makes it 0600, and a restored
+    # volume can lose the bits) and marked as just used, so another container's
+    # cleanup keeps it. chmod fails, and touch -c creates nothing, if that cleanup
+    # removed it after the check. Run from the cache folder, as the official
+    # installer runs it from its own, with the target as given: "stable" also sets
+    # the auto-updater's channel.
+    if [ -n "$cached" ] && chmod 755 "$cached" 2>/dev/null && touch -c "$cached" &&
       (cd "$claude_cache" && "$cached" install "$1"); then
       return 0
     fi
