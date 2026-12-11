@@ -83,6 +83,11 @@ cache_claude_code() {
   rm -f "$tmp" "$tmp.zst"
   return "$ok"
 }
+# Keeps this platform's $1 most recently used releases (about 310 MB each).
+prune_claude_cache() {
+  find "$claude_cache" -maxdepth 1 -name "claude-*-$claude_platform" -printf '%T@ %p\n' 2>/dev/null |
+    sort -rn | tail -n +"$(($1 + 1))" | cut -d' ' -f2- | xargs -r -d '\n' rm -f || true
+}
 install_claude_code() {
   local version="$1" cached
   case "$1" in
@@ -93,6 +98,12 @@ install_claude_code() {
     if [ -f "$cached" ] && sha256sum -c --status <<<"$(claude_checksum "$version" manifest.json)  $cached" 2>/dev/null; then
       echo "Using Claude Code $version from the cache"
     else
+      # A download needs about 450 MB (build and binary) beside the cache, and the
+      # official installer, if it falls back to that, writes to this volume too.
+      # So when space is short, keep only the newest release before downloading.
+      if [ -d "$claude_cache" ] && [ "$(df --output=avail -m "$claude_cache" | tail -n 1)" -lt 1024 ]; then
+        prune_claude_cache 1
+      fi
       cache_claude_code "$version" || cached=""
     fi
     # Made readable and executable by all (mktemp makes it 0600, and a restored
@@ -114,9 +125,7 @@ if install_claude_code "${CLAUDE_CODE_VERSION:-latest}"; then
 else
   echo "WARNING: Claude Code install failed. Rerun devcontainer-post-create once online." >&2
 fi
-# Keep the two most recently used releases (about 310 MB each).
-find "$claude_cache" -maxdepth 1 -name 'claude-*' -printf '%T@ %p\n' 2>/dev/null |
-  sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r -d '\n' rm -f || true
+prune_claude_cache 2
 # And downloads that a stopped create left behind.
 find "$claude_cache" -maxdepth 1 -name '.download.*' -mmin +60 -delete 2>/dev/null || true
 
