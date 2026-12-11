@@ -11,9 +11,6 @@
       "IMAGE_VERSION": "${localEnv:IMAGE_VERSION:dev}"
     }
   },
-  "features": {
-    "ghcr.io/devcontainers/features/github-cli:1": {}
-  },
   "remoteUser": "vscode",
   // Run tini as PID 1 so it reaps the zombie processes left by tools that start
   // many children (Claude Code, language servers, test runners) and passes

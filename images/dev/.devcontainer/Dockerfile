@@ -11,7 +11,9 @@ ARG USERNAME=vscode
 # (even-numbered majors, each October); the rebuild still picks up 26.x patches.
 ARG NODE_VERSION=26
 
-# --- mise (system install from the official apt repo) -----------------------
+# --- mise and the GitHub CLI (system installs from their official apt repos) --
+# gh is here rather than a dev container feature so the build knows its version
+# and can add the matching agent skill (below).
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl gpg; \
@@ -19,13 +21,18 @@ RUN set -eux; \
     curl -fsSL https://mise.jdx.dev/gpg-key.pub | gpg --dearmor -o /etc/apt/keyrings/mise-archive-keyring.gpg; \
     echo "deb [signed-by=/etc/apt/keyrings/mise-archive-keyring.gpg arch=$(dpkg --print-architecture)] https://mise.jdx.dev/deb stable main" \
       > /etc/apt/sources.list.d/mise.list; \
+    curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg; \
+    chmod 644 /etc/apt/keyrings/githubcli-archive-keyring.gpg; \
+    echo "deb [signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg arch=$(dpkg --print-architecture)] https://cli.github.com/packages stable main" \
+      > /etc/apt/sources.list.d/github-cli.list; \
     apt-get update; \
-    apt-get install -y --no-install-recommends mise; \
-    apt-get clean; rm -rf /var/lib/apt/lists/*
+    apt-get install -y --no-install-recommends mise gh; \
+    apt-get clean; rm -rf /var/lib/apt/lists/*; \
+    gh --version
 
 # --- One git ------------------------------------------------------------------
 # The base image builds a newer git into /usr/local, but Ubuntu's git package
-# (which the apt gh needs) leaves an older /usr/bin/git that tools such as GitLens
+# (which gh's package needs) leaves an older /usr/bin/git that tools such as GitLens
 # find instead. Divert it so /usr/bin/git is the newer one, and apt updates to
 # Ubuntu's git don't overwrite the link.
 RUN set -eux; \
@@ -129,6 +136,20 @@ RUN set -eux; \
     mise uninstall "zizmor@${ZIZMOR_VERSION}" "github:microsoft/apm@${APM_VERSION}"; \
     mise cache clear; \
     zizmor --version; apm --version
+
+# The GitHub CLI's own agent skill (cli/cli skills/gh) at the tag of the gh
+# installed above, so its advice matches gh's commands. postCreate links
+# ~/.claude/skills/gh to it. APM's working files go: ~/.apm is a volume mount
+# point, and Docker would copy them into every new volume.
+RUN set -eux; \
+    dir=/usr/local/share/devcontainer/gh-skill; \
+    sudo install -d -o "$(id -u)" "$dir"; \
+    cd "$dir"; \
+    apm install --target claude "cli/cli/skills/gh#v$(gh --version | awk 'NR == 1 { print $3 }')"; \
+    test -s .claude/skills/gh/SKILL.md; \
+    rm -rf apm_modules .apm-local ~/.cache/apm; \
+    find ~/.apm -mindepth 1 -delete; \
+    sudo chown -R root:root "$dir"
 
 # The Claude Code CLI is not in the image: devcontainer-post-create installs the
 # newest release into ~/.local/bin on every create, so projects never start on a

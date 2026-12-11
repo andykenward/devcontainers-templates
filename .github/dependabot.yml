@@ -23,10 +23,9 @@ updates:
     commit-message:
       prefix: "deps"
 
-  # Dev container features used to build the image.
+  # Dev container features of the repo's own dev container.
   - package-ecosystem: devcontainers
     directories:
-      - /images/dev
       - /
     schedule:
       interval: weekly

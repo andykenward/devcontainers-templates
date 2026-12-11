@@ -68,21 +68,14 @@ if [ ! -e "$HOME/.apm/apm.yml" ]; then
     echo "WARNING: could not create ~/.apm/apm.yml" >&2
 fi
 
-# The gh agent skill at this container's gh release, in a per-container
-# folder that the shared ~/.claude/skills/gh links to, so containers with
-# different gh versions each see their own (see "The gh skill" in the README).
+# The image's gh agent skill, which matches its gh (see "The gh skill" in the
+# README). A real directory there is the user's own copy and is left alone.
 gh_skill_link="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/gh"
-gh_skill_dir="$HOME/.local/share/devcontainer/gh-skill"
-gh_version="$(gh --version 2>/dev/null | awk 'NR == 1 { print $3 }')" || true
-if [ "${DEVCONTAINER_GH_SKILL:-true}" != false ] && [ -n "$gh_version" ] &&
+if [ "${DEVCONTAINER_GH_SKILL:-true}" != false ] &&
   { [ -L "$gh_skill_link" ] || [ ! -e "$gh_skill_link" ]; }; then
-  echo "Installing the gh agent skill (v$gh_version)"
-  if mkdir -p "$gh_skill_dir" "$(dirname "$gh_skill_link")" &&
-    (cd "$gh_skill_dir" && apm install --target claude "cli/cli/skills/gh#v$gh_version"); then
-    ln -sfn "$gh_skill_dir/.claude/skills/gh" "$gh_skill_link"
-  else
-    echo "WARNING: gh skill install failed. Rerun devcontainer-post-create once online." >&2
-  fi
+  mkdir -p "$(dirname "$gh_skill_link")" &&
+    ln -sfn /usr/local/share/devcontainer/gh-skill/.claude/skills/gh "$gh_skill_link" ||
+    echo "WARNING: could not link the gh agent skill into $gh_skill_link" >&2
 fi
 
 if [ -f "$HOME/.apm/apm.yml" ]; then

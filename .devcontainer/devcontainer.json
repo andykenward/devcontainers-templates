@@ -9,7 +9,6 @@
     "context": "../images/dev/.devcontainer"
   },
   "features": {
-    "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/devcontainers/features/docker-in-docker:4": {}
   },
   "remoteUser": "vscode",

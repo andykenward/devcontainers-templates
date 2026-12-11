@@ -125,9 +125,9 @@ APM's plugins are reported not to load in git worktrees or in non-interactive `c
 
 ### The gh skill
 
-Each create also installs the GitHub CLI's own [`gh` skill](https://github.com/cli/cli/tree/trunk/skills/gh) with APM, from the release tag of the container's `gh` (`cli/cli/skills/gh#vX.Y.Z`). That way its advice matches the commands and flags you have. The weekly image rebuild picks up new `gh` releases, and the next create moves the skill to match.
+The image includes the GitHub CLI's own [`gh` skill](https://github.com/cli/cli/tree/trunk/skills/gh), from the release tag of its `gh` (`cli/cli/skills/gh#vX.Y.Z`). That way its advice matches the commands and flags you have. The weekly image rebuild moves `gh` and the skill together.
 
-The skill isn't in your `apm.yml`. Each container keeps its own copy outside the volumes, and the shared `~/.claude/skills/gh` is a link to it, so containers on images with different `gh` versions each get their own version.
+The skill isn't in your `apm.yml`. It lives in the image, and each create links the shared `~/.claude/skills/gh` to it, so containers on images with different `gh` versions each get their own version. It needs no network on create.
 
 - **To leave it out of a project**, set `"DEVCONTAINER_GH_SKILL": "false"` in its `containerEnv`.
 - **To use your own copy everywhere**, put a real directory at `~/.claude/skills/gh`. Creates then leave it alone.

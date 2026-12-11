@@ -175,7 +175,7 @@ check "postCreate continues after a failed mise install" post_create_survives_mi
 
 # The gh skill stays out of the user's shared apm.yml.
 gh_skill_matches_gh() {
-  local v link="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/gh" dir="$HOME/.local/share/devcontainer/gh-skill"
+  local v link="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/gh" dir=/usr/local/share/devcontainer/gh-skill
   v="$(gh --version | awk 'NR == 1 { print $3 }')"
   [ "$(readlink "$link")" = "$dir/.claude/skills/gh" ] || { echo "$link -> $(readlink "$link")"; return 1; }
   test -s "$link/SKILL.md" || { echo "no gh skill"; return 1; }
