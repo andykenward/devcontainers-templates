@@ -32,7 +32,7 @@ on:
         type: string
         default: ""
       no-cache:
-        description: Skip the layer cache, so the base image's packages, mise, gh, zizmor and Node refresh. Untick to only redo a failed build.
+        description: Skip the layer cache, so the base image's packages, mise, gh, Starship and Node refresh. Untick to only redo a failed build.
         type: boolean
         default: true
   workflow_call:

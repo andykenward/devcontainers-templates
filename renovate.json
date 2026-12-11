@@ -1,9 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Only what Dependabot (.github/dependabot.yml) can't update: the repo's mise tools, the mise version CI installs and the Node major pinned in the image's Dockerfile. Everything else is off so the two bots never open duplicate PRs.",
+  "description": "Only what Dependabot (.github/dependabot.yml) can't update: the repo's mise tools, the mise version CI installs, and the Node major and zizmor version pinned in the image's Dockerfile. Everything else is off so the two bots never open duplicate PRs.",
   "extends": ["config:recommended"],
   "enabledManagers": ["mise", "github-actions", "custom.regex"],
   "minimumReleaseAge": "7 days",
+  "semanticCommits": "enabled",
   "customManagers": [
     {
       "customType": "regex",
@@ -13,6 +14,13 @@
       "depNameTemplate": "node",
       "datasourceTemplate": "node-version",
       "versioningTemplate": "node"
+    },
+    {
+      "customType": "regex",
+      "description": "Exact versions in the image Dockerfile: an ARG under a \"# renovate: datasource=... depName=...\" line (zizmor)",
+      "managerFilePatterns": ["/^images/dev/\\.devcontainer/Dockerfile$/"],
+      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nARG \\w+=(?<currentValue>\\S+)"],
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ],
   "packageRules": [
@@ -47,7 +55,6 @@
       "description": "Moving to a new Node LTS line is a breaking image change (see CLAUDE.md). Node versioning only counts LTS releases as stable, so non-LTS majors are skipped.",
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["node"],
-      "semanticCommits": "enabled",
       "commitMessagePrefix": "feat(image)!:",
       "commitMessageAction": "move",
       "commitMessageTopic": "Node to",
@@ -55,6 +62,13 @@
       "prBodyNotes": [
         "Before merging: also move the template's `imageVariant` default and proposals in `src/dev/devcontainer-template.json` to the new image major, in this PR."
       ]
+    },
+    {
+      "description": "Tools pinned in the image Dockerfile (zizmor): every bump is an image patch release (deps), whatever the upstream version change.",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["github-releases"],
+      "semanticCommitType": "deps",
+      "semanticCommitScope": "image"
     }
   ]
 }

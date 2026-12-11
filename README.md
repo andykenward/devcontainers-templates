@@ -38,12 +38,12 @@ The template's `imageVariant` defaults to the image's major version (`1`), so pr
 
 ### Why the image is rebuilt weekly
 
-The Dockerfile pins the base image tag and the Node major, but installs the base image's package updates, mise, gh, zizmor, Starship and Node patch releases at whatever version is current, and Dependabot can't bump those. The Monday **Build image** run is how they refresh: it rebuilds the newest release of the current major and of the previous one without the layer cache, and moves the version tags to the fresh builds. Projects on `1` get security updates without a new release, and projects still on the previous major keep getting them until the major after next is released.
+The Dockerfile pins the base image tag and the Node major, but installs the base image's package updates, mise, gh, Starship and Node patch releases at whatever version is current, and Dependabot can't bump those. The Monday **Build image** run is how they refresh: it rebuilds the newest release of the current major and of the previous one without the layer cache, and moves the version tags to the fresh builds. Projects on `1` get security updates without a new release, and projects still on the previous major keep getting them until the major after next is released.
 
 Two things follow from that:
 
 - A version tag is not a fixed build. `1.0.0` means release 1.0.0 as last built. To pin an exact build, use its dated tag, such as `1.2.3-2026-11-07`. A rebuild of the same release on the same day replaces it.
-- `1` promises no breaking change to the image itself. A rebuild can still move mise, zizmor or Starship to a new major, since those follow their own releases. Tools installed through mise (Node patches, zizmor, Starship) wait 7 days after a release. Node is pinned to a major so a new LTS line only arrives with a new image major.
+- `1` promises no breaking change to the image itself. A rebuild can still move mise or Starship to a new major, since those follow their own releases. Tools installed through mise (Node patches, Starship) wait 7 days after a release. zizmor is pinned to an exact version that Renovate bumps, 7 days after each release. Node is pinned to a major so a new LTS line only arrives with a new image major.
 
 ## Workflows
 

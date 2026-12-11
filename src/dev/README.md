@@ -31,7 +31,7 @@ A thin template on top of the prebuilt image `ghcr.io/andykenward/devcontainer-d
 
 Log in once (`claude`, `gh auth login`) and every container that uses the same prefix stays logged in.
 
-mise installs are per project, so one project's runtimes and tools never show up in, or get in the way of, another's. A new volume starts with the image's global tools (Node and zizmor), and postCreate installs whatever the project's own config asks for.
+mise installs are per project, so one project's runtimes and tools never show up in, or get in the way of, another's. A new volume starts with the image's global Node, and postCreate installs whatever the project's own config asks for.
 
 Git settings work the same way. Write them to `~/.config/git/config` instead of `~/.gitconfig`, which the container recreates on every rebuild. For example, to sign commits with an SSH key from a forwarded agent (such as 1Password's):
 
