@@ -65,11 +65,12 @@ claude_checksum() {
   curl -fsSL "$claude_releases/$1/$2" | jq -er --arg p "$claude_platform" '.platforms[$p].checksum'
 }
 # Downloads release $1's compressed build into the cache, checking it and the
-# binary it unpacks to.
+# binary it unpacks to. Under its own temporary name, as containers that share
+# the volume can create at the same time.
 cache_claude_code() {
-  local tmp="$claude_cache/.download" ok=0
-  mkdir -p "$claude_cache" &&
-    curl -fsSL -o "$tmp.zst" "$claude_releases/$1/$claude_platform/claude.zst" &&
+  local tmp ok=0
+  mkdir -p "$claude_cache" && tmp="$(mktemp "$claude_cache/.download.XXXXXX")" || return 1
+  curl -fsSL -o "$tmp.zst" "$claude_releases/$1/$claude_platform/claude.zst" &&
     sha256sum -c --status <<<"$(claude_checksum "$1" manifest.zst.json)  $tmp.zst" &&
     zstd -dqf "$tmp.zst" -o "$tmp" &&
     sha256sum -c --status <<<"$(claude_checksum "$1" manifest.json)  $tmp" &&
@@ -89,9 +90,10 @@ install_claude_code() {
     else
       cache_claude_code "$version" || cached=""
     fi
-    # From the cache folder, as the official installer runs it from its own.
-    if [ -n "$cached" ] && (cd "$claude_cache" && "$cached" install "$version"); then
-      touch "$cached"
+    # Marked as just used first, so another container's cleanup keeps it. Run
+    # from the cache folder, as the official installer runs it from its own,
+    # with the target as given: "stable" also sets the auto-updater's channel.
+    if [ -n "$cached" ] && touch "$cached" && (cd "$claude_cache" && "$cached" install "$1"); then
       return 0
     fi
   fi
@@ -106,6 +108,8 @@ fi
 # Keep the two most recently used releases (about 310 MB each).
 find "$claude_cache" -maxdepth 1 -name 'claude-*' -printf '%T@ %p\n' 2>/dev/null |
   sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r rm -f || true
+# And downloads that a stopped create left behind.
+find "$claude_cache" -maxdepth 1 -name '.download.*' -mmin +60 -delete 2>/dev/null || true
 
 # Claude Code plugins and agent skills via APM: the user's own list in
 # ~/.apm/apm.yml (shared volume, at the commits its lockfile pins), then the

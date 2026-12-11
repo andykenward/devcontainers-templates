@@ -26,7 +26,7 @@ RUN set -eux; \
     echo "deb [signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg arch=$(dpkg --print-architecture)] https://cli.github.com/packages stable main" \
       > /etc/apt/sources.list.d/github-cli.list; \
     apt-get update; \
-    apt-get install -y --no-install-recommends mise gh zstd; \
+    apt-get install -y --no-install-recommends mise gh jq zstd; \
     apt-get clean; rm -rf /var/lib/apt/lists/*; \
     gh --version
 

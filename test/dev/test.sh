@@ -47,6 +47,9 @@ usr_bin_git_is_newer() {
 }
 check "/usr/bin/git is the newer git" usr_bin_git_is_newer
 check "zizmor" zizmor --version
+# The Claude Code cache in postCreate reads release manifests and unpacks builds.
+check "jq"     jq --version
+check "zstd"   zstd --version
 check "node via interactive zsh"  zsh -ic 'node --version'
 check "node via interactive bash" bash -ic 'node --version'
 check "CLAUDE_CONFIG_DIR is set" test "${CLAUDE_CONFIG_DIR:-}" = "$HOME/.claude"
@@ -256,16 +259,20 @@ check "gh credential helper stays off the shared git volume" gh_helper_stays_off
 # create with that cache installs from it instead of downloading. A link, not a
 # copy of the 310 MB file.
 claude_code_from_cache() {
-  local tmp v out ok
+  local tmp v cached out ok
   v="$(claude --version | awk '{ print $1 }')"
+  cached="$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/devcontainer-cache" -maxdepth 1 -name "claude-$v-*" -print -quit)"
+  [ -n "$cached" ] || { echo "no cached release $v"; return 1; }
   tmp="$(mktemp -d)"
   mkdir -p "$tmp/home/.claude/devcontainer-cache" "$tmp/home/.apm"
   printf 'name: empty\nversion: 1.0.0\n' > "$tmp/home/.apm/apm.yml" # no plugin download
-  ln -s "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/devcontainer-cache/claude-$v-"* "$tmp/home/.claude/devcontainer-cache/" &&
+  # Not the official installer's fallback, which prints "Setting up Claude Code".
+  ln -s "$cached" "$tmp/home/.claude/devcontainer-cache/" &&
     out="$(post_create_in "$tmp" CLAUDE_CODE_VERSION="$v")" &&
     grep -q "Using Claude Code $v from the cache" <<<"$out" &&
+    ! grep -q 'Setting up Claude Code' <<<"$out" &&
     "$tmp/home/.local/bin/claude" --version; ok=$?
-  [ "$ok" -eq 0 ] || echo "${out:-no cached release $v}" | tail -20
+  [ "$ok" -eq 0 ] || echo "$out" | tail -20
   rm -rf "$tmp"
   return "$ok"
 }

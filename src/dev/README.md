@@ -195,7 +195,7 @@ The image is rebuilt every week from the newest release of its current and previ
 
 The Claude Code CLI isn't baked into the image. Each create or rebuild installs the newest release, and the CLI's auto-updater keeps it current while the container runs. Run `claude update` to update right away.
 
-Each release downloads once per machine, as a 120 MB compressed build. Create keeps the binary in `~/.claude/devcontainer-cache` on the shared volume, checks it against the release's published checksum, and installs from there on later creates of that release. The cache keeps the two releases used most recently, about 310 MB each. Delete the folder to clear it.
+Each release downloads once per machine, as a 120 MB compressed build. Create keeps the binary in `~/.claude/devcontainer-cache` on the shared volume, checks it against the release's published checksum, and installs from there on later creates of that release. That check still needs a network connection. The cache keeps the two releases used most recently, about 310 MB each. Delete the folder to clear it.
 
 To start a project on a specific version, set it in the project's `devcontainer.json`:
 
