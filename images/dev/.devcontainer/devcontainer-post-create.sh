@@ -65,15 +65,19 @@ claude_checksum() {
   curl -fsSL "$claude_releases/$1/$2" | jq -er --arg p "$claude_platform" '.platforms[$p].checksum'
 }
 # Downloads release $1's compressed build into the cache, checking it and the
-# binary it unpacks to. Under its own temporary name, as containers that share
-# the volume can create at the same time.
+# binary it unpacks to, which is cut at the published size as the official
+# installer does. Under its own temporary name, as containers that share the
+# volume can create at the same time.
 cache_claude_code() {
-  local tmp ok=0
+  local tmp sum size ok=0
+  read -r sum size < <(curl -fsSL "$claude_releases/$1/manifest.json" |
+    jq -er --arg p "$claude_platform" '.platforms[$p] | "\(.checksum) \(.size)"') &&
+    [[ "$size" =~ ^[0-9]+$ ]] || return 1
   mkdir -p "$claude_cache" && tmp="$(mktemp "$claude_cache/.download.XXXXXX")" || return 1
   curl -fsSL -o "$tmp.zst" "$claude_releases/$1/$claude_platform/claude.zst" &&
-    sha256sum -c --status <<<"$(claude_checksum "$1" manifest.zst.json)  $tmp.zst" &&
-    zstd -dqf "$tmp.zst" -o "$tmp" &&
-    sha256sum -c --status <<<"$(claude_checksum "$1" manifest.json)  $tmp" &&
+    sha256sum -c --status <<<"$(claude_checksum "$1" manifest.zst.json)  $tmp.zst" 2>/dev/null &&
+    zstd -dqc "$tmp.zst" | head -c "$size" >"$tmp" &&
+    sha256sum -c --status <<<"$sum  $tmp" 2>/dev/null &&
     chmod +x "$tmp" && mv "$tmp" "$claude_cache/claude-$1-$claude_platform" || ok=1
   rm -f "$tmp" "$tmp.zst"
   return "$ok"
@@ -84,16 +88,19 @@ install_claude_code() {
     latest | stable) version="$(curl -fsSL "$claude_releases/$1")" || version="" ;;
   esac
   cached="$claude_cache/claude-$version-$claude_platform"
-  if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    if [ -f "$cached" ] && sha256sum -c --status <<<"$(claude_checksum "$version" manifest.json)  $cached"; then
+  if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+    if [ -f "$cached" ] && sha256sum -c --status <<<"$(claude_checksum "$version" manifest.json)  $cached" 2>/dev/null; then
       echo "Using Claude Code $version from the cache"
     else
       cache_claude_code "$version" || cached=""
     fi
-    # Marked as just used first, so another container's cleanup keeps it. Run
-    # from the cache folder, as the official installer runs it from its own,
-    # with the target as given: "stable" also sets the auto-updater's channel.
-    if [ -n "$cached" ] && touch "$cached" && (cd "$claude_cache" && "$cached" install "$1"); then
+    # Made executable (a restored volume can lose the bit) and marked as just
+    # used, so another container's cleanup keeps it. chmod fails, and touch -c
+    # creates nothing, if that cleanup removed it after the check. Run from the
+    # cache folder, as the official installer runs it from its own, with the
+    # target as given: "stable" also sets the auto-updater's channel.
+    if [ -n "$cached" ] && chmod +x "$cached" 2>/dev/null && touch -c "$cached" &&
+      (cd "$claude_cache" && "$cached" install "$1"); then
       return 0
     fi
   fi
@@ -107,7 +114,7 @@ else
 fi
 # Keep the two most recently used releases (about 310 MB each).
 find "$claude_cache" -maxdepth 1 -name 'claude-*' -printf '%T@ %p\n' 2>/dev/null |
-  sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r rm -f || true
+  sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r -d '\n' rm -f || true
 # And downloads that a stopped create left behind.
 find "$claude_cache" -maxdepth 1 -name '.download.*' -mmin +60 -delete 2>/dev/null || true
 

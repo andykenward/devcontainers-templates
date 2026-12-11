@@ -255,24 +255,39 @@ gh_helper_stays_off_shared_volume() {
 }
 check "gh credential helper stays off the shared git volume" gh_helper_stays_off_shared_volume
 
-# Create cached this Claude Code release on the shared ~/.claude volume, and a
-# create with that cache installs from it instead of downloading. A link, not a
-# copy of the 310 MB file.
+# Bytes received on every network interface but loopback.
+received_bytes() {
+  local f total=0
+  for f in /sys/class/net/*/statistics/rx_bytes; do
+    [[ "$f" == */lo/* ]] || total=$((total + $(cat "$f")))
+  done
+  echo "$total"
+}
+
+# Create cached a Claude Code release on the shared ~/.claude volume, and a
+# create with that cache installs from it instead of downloading: it uses the
+# cache, not the official installer's fallback (which prints "Setting up Claude
+# Code"), and receives far less than the 120 MB build. A link, not a copy of
+# the 310 MB file.
 claude_code_from_cache() {
-  local tmp v cached out ok
-  v="$(claude --version | awk '{ print $1 }')"
-  cached="$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/devcontainer-cache" -maxdepth 1 -name "claude-$v-*" -print -quit)"
-  [ -n "$cached" ] || { echo "no cached release $v"; return 1; }
+  local tmp v cached out ok rx0 rx=unmeasured
+  cached="$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/devcontainer-cache" -maxdepth 1 -name 'claude-*' -printf '%T@ %p\n' |
+    sort -rn | head -n 1 | cut -d' ' -f2-)"
+  [ -n "$cached" ] || { echo "no cached release"; return 1; }
+  v="${cached##*/claude-}"
+  v="${v%-linux-*}"
   tmp="$(mktemp -d)"
   mkdir -p "$tmp/home/.claude/devcontainer-cache" "$tmp/home/.apm"
   printf 'name: empty\nversion: 1.0.0\n' > "$tmp/home/.apm/apm.yml" # no plugin download
-  # Not the official installer's fallback, which prints "Setting up Claude Code".
+  rx0="$(received_bytes)"
   ln -s "$cached" "$tmp/home/.claude/devcontainer-cache/" &&
     out="$(post_create_in "$tmp" CLAUDE_CODE_VERSION="$v")" &&
+    rx=$(($(received_bytes) - rx0)) &&
     grep -q "Using Claude Code $v from the cache" <<<"$out" &&
     ! grep -q 'Setting up Claude Code' <<<"$out" &&
+    [ "$rx" -lt 50000000 ] &&
     "$tmp/home/.local/bin/claude" --version; ok=$?
-  [ "$ok" -eq 0 ] || echo "$out" | tail -20
+  [ "$ok" -eq 0 ] || { echo "received $rx bytes"; echo "$out" | tail -20; }
   rm -rf "$tmp"
   return "$ok"
 }
