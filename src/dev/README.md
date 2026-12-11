@@ -2,7 +2,7 @@
 
 A thin template on top of the prebuilt image `ghcr.io/andykenward/devcontainer-dev`, which includes:
 
-- **mise**: manages Node.js (an LTS major pinned by the image, 26 in image `1`, with corepack for pnpm and yarn) and any other runtime. A project's `mise.toml`, `.tool-versions`, `.nvmrc` or `.node-version` is installed on create.
+- **mise**: manages Node.js (an LTS major pinned by the image, 26 in image `1`, with npm; pnpm or yarn when the project pins them, see [pnpm and yarn](#pnpm-and-yarn)) and any other runtime. A project's `mise.toml`, `.tool-versions`, `.nvmrc` or `.node-version` is installed on create.
 - **Claude Code CLI** (`claude`), installed fresh on every create (see [Claude Code versions](#claude-code-versions)), and the Claude Code VS Code extension
 - **GitHub CLI** (`gh`)
 - **zizmor**: audits GitHub Actions workflows for security problems (`zizmor .`)
@@ -103,6 +103,18 @@ cp ~/.config/starship.toml .devcontainer/starship.toml
 The template sets `DEVCONTAINER_STARSHIP_CONFIG` to `.devcontainer/starship.toml`. Every new shell checks for that file and uses it (as `STARSHIP_CONFIG`) when it exists, so open a new terminal, or run `exec zsh`, to see changes; no rebuild needed. Starship reads only one config, so the project file replaces the image's instead of adding to it, and it no longer gets the image's updates. Delete it to go back to the image's config.
 
 If your host terminal has a Nerd Font, `starship preset nerd-font-symbols` in the project file gives you the icon set.
+
+## pnpm and yarn
+
+Node comes with npm only: Node 25 and later don't include corepack, and the image doesn't add it. A project that uses pnpm or yarn pins it in its `mise.toml`, and create installs it:
+
+```toml
+[tools]
+pnpm = "10.4.1"
+# or: yarn = "4.9.1"
+```
+
+A `packageManager` field in `package.json` doesn't install anything on its own. Keep it matching the mise pin, so tools that read it agree.
 
 ## mise in terminals, tasks and tools
 

@@ -38,7 +38,6 @@ RUN set -eux; \
 # persists Claude Code's login, settings and history across rebuilds.
 ENV CLAUDE_CONFIG_DIR=/home/${USERNAME}/.claude \
     MISE_DATA_DIR=/home/${USERNAME}/.local/share/mise \
-    MISE_NODE_COREPACK=true \
     PATH=/home/${USERNAME}/.local/bin:/home/${USERNAME}/.local/share/mise/shims:${PATH}
 
 # Every directory that the template mounts a volume onto must exist in the image
