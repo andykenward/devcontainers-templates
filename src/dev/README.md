@@ -4,8 +4,9 @@ A thin template on top of the prebuilt image `ghcr.io/andykenward/devcontainer-d
 
 - **mise**: manages Node.js (an LTS major pinned by the image, 26 in image `1`, with npm; pnpm or yarn when the project pins them, see [pnpm and yarn](#pnpm-and-yarn)) and any other runtime. A project's `mise.toml`, `.tool-versions`, `.nvmrc` or `.node-version` is installed on create.
 - **Claude Code CLI** (`claude`), installed fresh on every create (see [Claude Code versions](#claude-code-versions)), and the Claude Code VS Code extension
-- **GitHub CLI** (`gh`)
+- **GitHub CLI** (`gh`), with its agent skill for Claude Code at the matching version (see [The gh skill](#the-gh-skill))
 - **zizmor**: audits GitHub Actions workflows for security problems (`zizmor .`)
+- **APM** (`apm`): installs your Claude Code plugins and agent skills from one file, and keeps them updated (see [Plugins and skills](#plugins-and-skills))
 - **Starship** prompt in bash and zsh (see [Prompt](#prompt))
 - zsh with Oh My Zsh, git, and the usual base image tools
 - VS Code extensions for GitHub pull requests, GitHub Actions and mise
@@ -25,6 +26,8 @@ A thin template on top of the prebuilt image `ghcr.io/andykenward/devcontainer-d
 | `<prefix>-claude` | `~/.claude` (`CLAUDE_CONFIG_DIR`, which includes `.claude.json`) | shared |
 | `<prefix>-gh` | `~/.config/gh` | shared |
 | `<prefix>-git` | `~/.config/git` (git's own config file, `~/.config/git/config`) | shared |
+| `<prefix>-apm` | `~/.apm` (your plugins and skills list, `apm.yml`, and its lockfile) | shared |
+| `<prefix>-agents` | `~/.agents` (the Claude Code plugins APM installs) | shared |
 | `<devcontainerId>-mise` | `~/.local/share/mise` (installed runtimes and tools) | per project |
 | `<devcontainerId>-history` | `/commandhistory` (bash and zsh history) | per project |
 | `<devcontainerId>-vscode-extensions` | `~/.vscode-server/extensions` | per project |
@@ -49,7 +52,7 @@ To start over, delete a volume, for example `docker volume rm devcontainer-claud
 
 ### Untrusted code
 
-Every container with the same prefix gets your Claude Code login, GitHub CLI token and git config, including signing. Code that runs in the container, such as a cloned repo's install scripts, can use them. To open a repo you don't trust, give it its own `volumePrefix` (for example `untrusted`), so it starts logged out and its logins stay apart from your own.
+Every container with the same prefix gets your Claude Code login, GitHub CLI token, git config (including signing) and APM plugins and skills. Code that runs in the container, such as a cloned repo's install scripts, can use them. To open a repo you don't trust, give it its own `volumePrefix` (for example `untrusted`), so it starts logged out and its logins stay apart from your own.
 
 ### Cleaning up volumes
 
@@ -89,6 +92,64 @@ Then turn the sandbox on in whichever agent you use:
 - **VS Code (Copilot):** set `chat.agent.sandbox.enabled` to `on`, or use **Sandboxing for terminal** in the chat permissions picker. Limit network access with `chat.agent.sandbox.network.allowedDomains`. VS Code won't fall back to running commands outside the sandbox, so with the sandbox on in a container started without the options above, every agent command fails.
 
 The sandbox doesn't replace a separate `volumePrefix` for [untrusted code](#untrusted-code). Sandboxed commands can still read your logins unless you deny those paths, for example with `chat.agent.sandbox.fileSystem.userConfiguredPaths` in VS Code.
+
+## Plugins and skills
+
+[APM](https://microsoft.github.io/apm/) (Agent Package Manager) installs Claude Code plugins and agent skills from a list in `apm.yml`, and pins each one to a commit in `apm.lock.yaml`.
+
+### Yours, in every project
+
+Your list is `~/.apm/apm.yml`, on the shared `<prefix>-apm` volume. If you have no list yet, a create starts one from the image's default, which installs Anthropic's [`claude-md-management`](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/claude-md-management) plugin (audits and improves `CLAUDE.md` files) and has examples to copy. After that the file is yours, and a rebuild never changes it. Add a skill repo or a plugin:
+
+```yaml
+dependencies:
+  apm:
+    - git: vercel-labs/agent-skills       # skills from a repo
+      skills:
+        - deploy-to-vercel                # or leave out `skills:` for all of them
+    - git: https://github.com/anthropics/claude-plugins-official
+      path: plugins/commit-commands       # a Claude Code plugin
+```
+
+Then run `apm install -g`. Each create also runs it, so a new machine or rebuild gets the same set. Skills go to `~/.claude/skills`. Plugins go to `~/.agents/plugins` and are turned on in `~/.claude/settings.json`. Removing an entry and running `apm install -g` again removes its files.
+
+| Command | Does |
+| --- | --- |
+| `apm deps list -g` | What is installed, and at which version |
+| `apm outdated -g` | What has moved upstream (each create prints this too) |
+| `apm update -g` | Moves everything to the newest commits and rewrites the lockfile |
+
+Each create installs the commits your lockfile pins, so nothing changes under you until you run `apm update -g`. The `apm` CLI itself is updated by the weekly image rebuild, so ignore its `apm self-update` hint.
+
+APM's plugins are reported not to load in git worktrees or in non-interactive `claude -p` runs. Skills load everywhere.
+
+### The gh skill
+
+Each create also installs the GitHub CLI's own [`gh` skill](https://github.com/cli/cli/tree/trunk/skills/gh) with APM, from the release tag of the container's `gh` (`cli/cli/skills/gh#vX.Y.Z`). That way its advice matches the commands and flags you have. The weekly image rebuild picks up new `gh` releases, and the next create moves the skill to match.
+
+The skill isn't in your `apm.yml`. Each container keeps its own copy outside the volumes, and the shared `~/.claude/skills/gh` is a link to it, so containers on images with different `gh` versions each get their own version.
+
+- **To leave it out of a project**, set `"DEVCONTAINER_GH_SKILL": "false"` in its `containerEnv`.
+- **To use your own copy everywhere**, put a real directory at `~/.claude/skills/gh`. Creates then leave it alone.
+
+### A project's own
+
+A project can commit its own `apm.yml` and `apm.lock.yaml` at the repo root (`apm init`, then `apm install <package>`). Each create installs them into the project's `.claude/`, next to yours. Both sets load:
+
+- Plugin skills are namespaced (`plugin:skill`), so yours and the project's never clash.
+- A plugin turned on or off in the project's `.claude/settings.json` overrides your setting. Override it back for yourself in `.claude/settings.local.json`, which isn't committed.
+- When a plain skill has the same name in both places, yours (`~/.claude/skills`) wins.
+
+To have Dependabot open pull requests when a project's packages move upstream, add this to the project's `.github/dependabot.yml`. It needs a committed `apm.lock.yaml`:
+
+```yaml
+  - package-ecosystem: apm
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+Plugins and skills are instructions and scripts that Claude Code follows, fetched from their upstream repos. List only sources you trust, and read what an update changes before you take it.
 
 ## Prompt
 

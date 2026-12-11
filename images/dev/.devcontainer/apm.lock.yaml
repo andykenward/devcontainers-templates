@@ -1,0 +1,22 @@
+lockfile_version: '4'
+apm_version: 0.39.4
+manifest_targets:
+- claude
+dependencies:
+- repo_url: anthropics/claude-plugins-official
+  name: claude-md-management
+  host: github.com
+  resolved_commit: 60e6c443233dcc096fe1b0f571d009689815ad92
+  version: 1.0.0
+  virtual_path: plugins/claude-md-management
+  is_virtual: true
+  package_type: marketplace_plugin
+  content_hash: sha256:3a0bdef88191ea1598f338615b9e94b7da2acaaccfb9a157b23ae9ec86a4baaa
+  carried_licenses:
+  - path: .apm/skills/claude-md-improver/LICENSE
+    source: plugins/claude-md-management/LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+  - path: skills/claude-md-improver/LICENSE
+    source: plugins/claude-md-management/LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+deployments: []
