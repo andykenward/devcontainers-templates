@@ -173,6 +173,23 @@ post_create_survives_mise_failure() {
 }
 check "postCreate continues after a failed mise install" post_create_survives_mise_failure
 
+# zizmor is in /usr/local, not a mise shim, and it and Node run in a project
+# whose mise.toml sets locked = true (see the image Dockerfile). The test
+# project doesn't pin zizmor.
+check "zizmor outside mise" test "$(command -v zizmor)" = /usr/local/bin/zizmor
+locked_project_runs_tools() {
+  local dir ok
+  # Outside the workspace, whose own mise.toml and .nvmrc would apply too.
+  dir="$(mktemp -d)"
+  printf '[settings]\nlocked = true\n' > "$dir/mise.toml"
+  mise trust --quiet "$dir"
+  (cd "$dir" && node --version && npm --version && zizmor --version); ok=$?
+  mise trust --untrust --quiet "$dir" 2>/dev/null
+  rm -rf "$dir"
+  return "$ok"
+}
+check "global tools run in a locked mise project" locked_project_runs_tools
+
 # With gh logged in and no SSH agent, postCreate sets gh up as git's
 # credential helper. It must land in ~/.gitconfig, which each rebuild
 # recreates, not in ~/.config/git/config on the shared volume. git writes

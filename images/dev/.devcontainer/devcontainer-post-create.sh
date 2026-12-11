@@ -33,6 +33,13 @@ if command -v mise >/dev/null 2>&1; then
   if ! mise install --yes; then
     echo "WARNING: mise install failed. Fix the project's mise config, then run mise install." >&2
   fi
+  # Older images installed zizmor as a global mise tool (see the Dockerfile):
+  # drop those versions unless the project pins it, so their shim, ahead on
+  # PATH, can't shadow /usr/local/bin. Only mise volumes created before that
+  # change have them.
+  if [ -d "${MISE_DATA_DIR:-$HOME/.local/share/mise}/installs/zizmor" ]; then
+    mise prune --tools zizmor >/dev/null 2>&1 || true
+  fi
   mise reshim || true
 fi
 

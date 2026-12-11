@@ -62,10 +62,11 @@ COPY --chown=${USERNAME}:${USERNAME} starship.toml /home/${USERNAME}/.config/sta
 
 USER ${USERNAME}
 
-# Cooldown for the tools mise installs below (Node, zizmor, Starship): "latest"
-# and "26" only resolve to releases at least 7 days old, like Dependabot's and
-# Renovate's, so a compromised or broken release has time to be pulled. An ARG,
-# not ENV, so it applies to the build only and isn't left in users' containers.
+# Cooldown for what mise installs below by "latest" or a major (Node, Starship):
+# "latest" and "26" only resolve to releases at least 7 days old, like
+# Dependabot's and Renovate's, so a compromised or broken release has time to
+# be pulled. An ARG, not ENV, so it applies to the build only and isn't left in
+# users' containers.
 ARG MISE_MINIMUM_RELEASE_AGE=7d
 
 # Shell integration for bash and zsh: mise activation, persistent history and
@@ -75,9 +76,12 @@ RUN set -eux; \
     echo '. "$HOME/.devcontainer-shellrc.sh"' >> ~/.zshrc
 
 # Global tools via mise (projects override with their own mise.toml/.nvmrc/.node-version):
-# Node.js, and zizmor for auditing GitHub Actions workflows. They live in
-# ~/.config/mise/config.toml, so postCreate's `mise install` also puts them on
-# the shared mise volume.
+# Node.js. It lives in ~/.config/mise/config.toml, so postCreate's
+# `mise install` also puts it on the project's mise volume. ~/.config/mise/mise.lock
+# locks it to the exact version installed here, for projects that set
+# locked = true (see zizmor below). Each image build writes a new one.
+# Lock by tool name, not node@X.Y.Z: a lock entry only matches the specifier the
+# config asks for ("26"). The build's release-age cooldown still applies.
 #
 # Hardening, in the same global config:
 # - paranoid "plugins": refuse to install unregistered community plugins.
@@ -90,9 +94,11 @@ RUN set -eux; \
     mise settings set paranoid plugins; \
     mise settings set disable_backends asdf,vfox; \
     mise settings set idiomatic_version_file_enable_tools node; \
-    mise use --global "node@${NODE_VERSION}" zizmor@latest; \
+    mise use --global "node@${NODE_VERSION}"; \
+    mise lock --global node; \
     mise reshim; \
-    node --version; npm --version; zizmor --version
+    mise cache clear; \
+    node --version; npm --version
 
 # Starship prompt (configured in ~/.config/starship.toml), in /usr/local/bin
 # rather than the mise data dir. That dir is the shared mise volume, and an
@@ -104,6 +110,20 @@ RUN set -eux; \
     sudo install -m 755 "$(mise where starship@latest)/starship" /usr/local/bin/starship; \
     mise uninstall starship@latest; \
     starship --version
+
+# zizmor (audits GitHub Actions workflows) in /usr/local, outside mise like
+# Starship, so a project with locked = true or a failed `mise install` can't
+# take it away. It comes after mise's shims on PATH, so a project that pins its
+# own zizmor gets that one. Renovate bumps each ARG under a "# renovate:" line,
+# 7 days after a release.
+# renovate: datasource=github-releases depName=zizmorcore/zizmor
+ARG ZIZMOR_VERSION=1.33.1
+RUN set -eux; \
+    mise install "zizmor@${ZIZMOR_VERSION}"; \
+    sudo install -m 755 "$(mise where "zizmor@${ZIZMOR_VERSION}")/zizmor" /usr/local/bin/zizmor; \
+    mise uninstall "zizmor@${ZIZMOR_VERSION}"; \
+    mise cache clear; \
+    zizmor --version
 
 # The Claude Code CLI is not in the image: devcontainer-post-create installs the
 # newest release into ~/.local/bin on every create, so projects never start on a
