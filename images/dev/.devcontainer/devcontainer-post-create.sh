@@ -49,12 +49,63 @@ fi
 # rebuild starts on the newest release; the auto-updater keeps it current after
 # that. Set CLAUDE_CODE_VERSION (containerEnv) to "stable" or an exact version
 # to start on that instead (add DISABLE_AUTOUPDATER=1 to stay on it).
+# Each release downloads once per machine (the 120 MB compressed build): its
+# binary is cached on the shared ~/.claude volume and checked against the
+# release's published checksum before each use. The official installer is the
+# fallback. The cache keeps the two most recently used releases.
+claude_releases=https://downloads.claude.ai/claude-code-releases
+claude_cache="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/devcontainer-cache"
+case "$(uname -m)" in
+  x86_64) claude_platform=linux-x64 ;;
+  aarch64) claude_platform=linux-arm64 ;;
+  *) claude_platform=unsupported ;;
+esac
+# Prints release $1's published sha256 for this platform from manifest $2.
+claude_checksum() {
+  curl -fsSL "$claude_releases/$1/$2" | jq -er --arg p "$claude_platform" '.platforms[$p].checksum'
+}
+# Downloads release $1's compressed build into the cache, checking it and the
+# binary it unpacks to.
+cache_claude_code() {
+  local tmp="$claude_cache/.download" ok=0
+  mkdir -p "$claude_cache" &&
+    curl -fsSL -o "$tmp.zst" "$claude_releases/$1/$claude_platform/claude.zst" &&
+    sha256sum -c --status <<<"$(claude_checksum "$1" manifest.zst.json)  $tmp.zst" &&
+    zstd -dqf "$tmp.zst" -o "$tmp" &&
+    sha256sum -c --status <<<"$(claude_checksum "$1" manifest.json)  $tmp" &&
+    chmod +x "$tmp" && mv "$tmp" "$claude_cache/claude-$1-$claude_platform" || ok=1
+  rm -f "$tmp" "$tmp.zst"
+  return "$ok"
+}
+install_claude_code() {
+  local version="$1" cached
+  case "$1" in
+    latest | stable) version="$(curl -fsSL "$claude_releases/$1")" || version="" ;;
+  esac
+  cached="$claude_cache/claude-$version-$claude_platform"
+  if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    if [ -f "$cached" ] && sha256sum -c --status <<<"$(claude_checksum "$version" manifest.json)  $cached"; then
+      echo "Using Claude Code $version from the cache"
+    else
+      cache_claude_code "$version" || cached=""
+    fi
+    # From the cache folder, as the official installer runs it from its own.
+    if [ -n "$cached" ] && (cd "$claude_cache" && "$cached" install "$version"); then
+      touch "$cached"
+      return 0
+    fi
+  fi
+  curl -fsSL https://claude.ai/install.sh | bash -s -- "$1"
+}
 echo "Installing Claude Code (${CLAUDE_CODE_VERSION:-latest})"
-if curl -fsSL https://claude.ai/install.sh | bash -s -- "${CLAUDE_CODE_VERSION:-latest}"; then
+if install_claude_code "${CLAUDE_CODE_VERSION:-latest}"; then
   claude --version
 else
   echo "WARNING: Claude Code install failed. Rerun devcontainer-post-create once online." >&2
 fi
+# Keep the two most recently used releases (about 310 MB each).
+find "$claude_cache" -maxdepth 1 -name 'claude-*' -printf '%T@ %p\n' 2>/dev/null |
+  sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r rm -f || true
 
 # Claude Code plugins and agent skills via APM: the user's own list in
 # ~/.apm/apm.yml (shared volume, at the commits its lockfile pins), then the

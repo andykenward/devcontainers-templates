@@ -252,6 +252,25 @@ gh_helper_stays_off_shared_volume() {
 }
 check "gh credential helper stays off the shared git volume" gh_helper_stays_off_shared_volume
 
+# Create cached this Claude Code release on the shared ~/.claude volume, and a
+# create with that cache installs from it instead of downloading. A link, not a
+# copy of the 310 MB file.
+claude_code_from_cache() {
+  local tmp v out ok
+  v="$(claude --version | awk '{ print $1 }')"
+  tmp="$(mktemp -d)"
+  mkdir -p "$tmp/home/.claude/devcontainer-cache" "$tmp/home/.apm"
+  printf 'name: empty\nversion: 1.0.0\n' > "$tmp/home/.apm/apm.yml" # no plugin download
+  ln -s "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/devcontainer-cache/claude-$v-"* "$tmp/home/.claude/devcontainer-cache/" &&
+    out="$(post_create_in "$tmp" CLAUDE_CODE_VERSION="$v")" &&
+    grep -q "Using Claude Code $v from the cache" <<<"$out" &&
+    "$tmp/home/.local/bin/claude" --version; ok=$?
+  [ "$ok" -eq 0 ] || echo "${out:-no cached release $v}" | tail -20
+  rm -rf "$tmp"
+  return "$ok"
+}
+check "Claude Code installs from the cache" claude_code_from_cache
+
 for dir in "$HOME/.claude" "$HOME/.apm" "$HOME/.agents" "$HOME/.config/gh" "$HOME/.config/git" "$HOME/.local/share/mise" \
            "$HOME/.vscode-server/extensions" /commandhistory; do
   check "writable $dir" bash -c "touch '$dir/.write-test' && rm '$dir/.write-test'"
