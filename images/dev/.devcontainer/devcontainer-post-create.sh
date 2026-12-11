@@ -106,13 +106,16 @@ install_claude_code() {
       fi
       cache_claude_code "$version" || cached=""
     fi
-    # Made readable and executable by all (mktemp makes it 0600, and a restored
-    # volume can lose the bits) and marked as just used, so another container's
-    # cleanup keeps it. chmod fails, and touch -c creates nothing, if that cleanup
-    # removed it after the check. Run from the cache folder, as the official
+    # Made readable and executable by all if it isn't (mktemp makes it 0600, and a
+    # restored volume can lose the bits), and marked as just used, so another
+    # container's cleanup keeps it. Both only work on a file this user owns, so a
+    # release that a container running as another user cached is used as it is.
+    # The check fails, and touch -c creates nothing, if that cleanup removed it
+    # after the checksum check. Run from the cache folder, as the official
     # installer runs it from its own, with the target as given: "stable" also sets
     # the auto-updater's channel.
-    if [ -n "$cached" ] && chmod 755 "$cached" 2>/dev/null && touch -c "$cached" &&
+    if [ -n "$cached" ] && { { [ -r "$cached" ] && [ -x "$cached" ]; } || chmod 755 "$cached" 2>/dev/null; } &&
+      { touch -c "$cached" 2>/dev/null || true; } &&
       (cd "$claude_cache" && "$cached" install "$1"); then
       return 0
     fi
