@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.2.0](https://github.com/andykenward/devcontainers-templates/compare/template-v2.1.0...template-v2.2.0) (2026-12-12)
+
+
+### Features
+
+* **image:** manage claude plugins and agent skills with apm ([#60](https://github.com/andykenward/devcontainers-templates/issues/60)) ([b4dfad1](https://github.com/andykenward/devcontainers-templates/commit/b4dfad19fb5d2d227a955f33c216142877dcfda5))
+* **image:** remove zizmor ([#70](https://github.com/andykenward/devcontainers-templates/issues/70)) ([6febf17](https://github.com/andykenward/devcontainers-templates/commit/6febf17b96d4c33a5862147b1ed2acc2bb2cbe1d))
+
+
+### Bug Fixes
+
+* **image:** drop the corepack setting that node 26 ignores ([#64](https://github.com/andykenward/devcontainers-templates/issues/64)) ([18ff6d4](https://github.com/andykenward/devcontainers-templates/commit/18ff6d45e66385fee8c18ca403e31b03c09ac6f6))
+* **image:** make zizmor and node work in projects that lock mise ([#63](https://github.com/andykenward/devcontainers-templates/issues/63)) ([f10ce61](https://github.com/andykenward/devcontainers-templates/commit/f10ce61005673c5f621f6ddacdae7e0dd7324902))
+
+
+### Performance Improvements
+
+* **image:** cache claude code releases on the shared volume ([#68](https://github.com/andykenward/devcontainers-templates/issues/68)) ([84bff3f](https://github.com/andykenward/devcontainers-templates/commit/84bff3f0c67c3a374b04485145d19ff830e92e64))
+
+
+### Reverts
+
+* **image:** remove apm ([#69](https://github.com/andykenward/devcontainers-templates/issues/69)) ([f20b09f](https://github.com/andykenward/devcontainers-templates/commit/f20b09fdfb8a6ba6e5ac619d769207cf5f8911a3))
+
 ## [2.1.0](https://github.com/andykenward/devcontainers-templates/compare/template-v2.0.0...template-v2.1.0) (2026-12-02)
 
 
