@@ -5,16 +5,13 @@
 
   // Named volumes survive container rebuilds.
   //  - Shared across every project with the same prefix: Claude Code login and
-  //    settings, GitHub CLI login, git config (identity, commit signing), your
-  //    APM plugins and skills (~/.apm/apm.yml, installed into ~/.agents).
+  //    settings, GitHub CLI login, git config (identity, commit signing).
   //  - Per project: mise tool installs, shell history and VS Code server
   //    extensions.
   "mounts": [
     "source=${templateOption:volumePrefix}-claude,target=/home/vscode/.claude,type=volume",
     "source=${templateOption:volumePrefix}-gh,target=/home/vscode/.config/gh,type=volume",
     "source=${templateOption:volumePrefix}-git,target=/home/vscode/.config/git,type=volume",
-    "source=${templateOption:volumePrefix}-apm,target=/home/vscode/.apm,type=volume",
-    "source=${templateOption:volumePrefix}-agents,target=/home/vscode/.agents,type=volume",
     "source=${devcontainerId}-mise,target=/home/vscode/.local/share/mise,type=volume",
     "source=${devcontainerId}-history,target=/commandhistory,type=volume",
     "source=${devcontainerId}-vscode-extensions,target=/home/vscode/.vscode-server/extensions,type=volume"

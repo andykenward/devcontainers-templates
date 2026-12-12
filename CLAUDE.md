@@ -1,5 +1,12 @@
 # devcontainers-templates
 
+## Layout
+
+- `images/dev/.devcontainer/`: the prebuilt image. `Dockerfile` is build time; `devcontainer-post-create.sh` runs in users' containers on every create.
+- `src/dev/`: the published template, a thin config that points at the image. Its `README.md` is the user documentation, so update it when behaviour changes.
+- `test/dev/test.sh`: checks run inside a container made from the template. `.github/scripts/test-template.sh` drives it.
+- `.devcontainer/`: this repo's own dev container, built from the same Dockerfile.
+
 ## Commits and PR titles
 
 PRs are squash-merged with the PR title as the commit message, and release-please reads those titles to version and describe releases. Use [Conventional Commits](https://www.conventionalcommits.org) for every PR title and commit message: `<type>(<optional scope>)<optional !>: <description>`. The PR title check (`.github/workflows/pr-title.yaml`) blocks merging otherwise.
@@ -15,11 +22,17 @@ Never edit versions or changelogs by hand (`.release-please-manifest.json`, `ver
 
 ## Checks
 
-Run `mise run lint` (ShellCheck and zizmor) before pushing, and `mise run test` (image build and template test, needs Docker) when the image, template or test scripts change.
+Run `mise run lint` (ShellCheck, zizmor, dev container mounts match the template, image tag logic) before pushing, and `mise run test` (image build and template test, needs Docker) when the image, template or test scripts change.
 
 ## Image
 
 - The weekly **Build image** run rebuilds the newest release of the current and previous major without the layer cache. That is how the base image's packages, mise, gh, Starship and Node patch releases update: they are unpinned in the Dockerfile on purpose, since Dependabot can't bump them. Don't pin them, and don't let the scheduled build use the cache.
-- zizmor and APM are the exception: exact versions in the Dockerfile (`ARG ZIZMOR_VERSION`, `ARG APM_VERSION`) that Renovate bumps as `deps(image):` PRs. They install outside mise, in `/usr/local`, because a project whose `mise.toml` sets `locked = true` refuses global mise tools its own lockfile doesn't list.
+- zizmor is the exception: an exact version in the Dockerfile (`ARG ZIZMOR_VERSION`) that Renovate bumps as `deps(image):` PRs. It installs outside mise, in `/usr/local`, because a project whose `mise.toml` sets `locked = true` refuses global mise tools its own lockfile doesn't list.
 - The Node major is pinned (`ARG NODE_VERSION` in the Dockerfile) so a rebuild can't move projects to a new LTS line under the same tag. Move it to the next LTS in a `feat(image)!:` PR.
 - A version tag is a release as last built, not fixed bytes; `<X.Y.Z>-<yyyy-mm-dd>` is that day's build of it, and a same-day rebuild replaces it.
+
+## Volumes
+
+- Docker copies image content into a named volume only while the volume is empty. Anything the image puts under a mounted path (`~/.claude`, `~/.config/gh`, `~/.local/share/mise`, ...) never reaches volumes that already have content. Install to `/usr/local` instead, or have `devcontainer-post-create.sh` put it in place.
+- Post-create runs against volumes left by older images, and the shared ones are used by several containers at once. Keep it safe to rerun, and make a failed install warn rather than stop the later steps.
+- To add a mount, change all of: both `devcontainer.json` files (`src/dev/` and the repo's own), the Dockerfile's `mkdir` list (or the folder is created as root), the ownership loop in `devcontainer-post-create.sh`, the writable checks in `test/dev/test.sh`, and the volume table in `src/dev/README.md`. Lint only compares the two `devcontainer.json` files.

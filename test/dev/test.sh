@@ -176,21 +176,19 @@ post_create_survives_mise_failure() {
 }
 check "postCreate continues after a failed mise install" post_create_survives_mise_failure
 
-# The gh skill stays out of the user's shared apm.yml.
+# postCreate links the image's gh skill, which the build took from gh's own tag.
 gh_skill_matches_gh() {
   local v link="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/gh" dir=/usr/local/share/devcontainer/gh-skill
   v="$(gh --version | awk 'NR == 1 { print $3 }')"
-  [ "$(readlink "$link")" = "$dir/.claude/skills/gh" ] || { echo "$link -> $(readlink "$link")"; return 1; }
+  [ "$(readlink "$link")" = "$dir/gh" ] || { echo "$link -> $(readlink "$link")"; return 1; }
   test -s "$link/SKILL.md" || { echo "no gh skill"; return 1; }
-  grep -q "cli/cli/skills/gh#v$v\$" "$dir/apm.yml" || { grep cli/cli "$dir/apm.yml"; echo "gh is $v"; return 1; }
-  ! grep -q cli/cli "$HOME/.apm/apm.yml" || { echo "gh skill is in the user's list"; return 1; }
+  [ "$(cat "$dir/version")" = "$v" ] || { echo "skill is $(cat "$dir/version"), gh is $v"; return 1; }
 }
 check "gh agent skill matches the gh version" gh_skill_matches_gh
 
-# zizmor and APM are in /usr/local, not mise shims, and they and Node run in a
+# zizmor is in /usr/local, not a mise shim, and it and Node run in a
 # project whose mise.toml sets locked = true (see the image Dockerfile). The
 # test project doesn't pin zizmor.
-check "apm outside mise" test "$(command -v apm)" = /usr/local/bin/apm
 check "zizmor outside mise" test "$(command -v zizmor)" = /usr/local/bin/zizmor
 locked_project_runs_tools() {
   local dir ok
@@ -198,14 +196,12 @@ locked_project_runs_tools() {
   dir="$(mktemp -d)"
   printf '[settings]\nlocked = true\n' > "$dir/mise.toml"
   mise trust --quiet "$dir"
-  (cd "$dir" && node --version && npm --version && apm --version && zizmor --version); ok=$?
+  (cd "$dir" && node --version && npm --version && zizmor --version); ok=$?
   mise trust --untrust --quiet "$dir" 2>/dev/null
   rm -rf "$dir"
   return "$ok"
 }
 check "global tools run in a locked mise project" locked_project_runs_tools
-
-check "default claude-md-management plugin installed" test -d "$HOME/.agents/plugins/claude-md-management"
 
 # Runs postCreate from folder $1, with HOME and the Claude dir in $1/home so it
 # can't touch the real volumes. The bad CLAUDE_CODE_VERSION skips the Claude
@@ -213,26 +209,10 @@ check "default claude-md-management plugin installed" test -d "$HOME/.agents/plu
 # into its environment. Prints its output.
 post_create_in() {
   local dir="$1"; shift
-  mkdir -p "$dir/home/.apm" "$dir/home/.claude"
+  mkdir -p "$dir/home/.claude"
   (cd "$dir" && env HOME="$dir/home" CLAUDE_CONFIG_DIR="$dir/home/.claude" CLAUDE_CODE_VERSION=0.0.0-none \
     DEVCONTAINER_GH_SKILL=false "$@" devcontainer-post-create 2>&1)
 }
-
-# Also: an empty ~/.apm (a volume an older image first mounted) still gets the
-# image's default list.
-post_create_survives_apm_failure() {
-  local dir out ok
-  dir="$(mktemp -d)"
-  printf 'name: broken\nversion: 1.0.0\ndependencies:\n  apm:\n    - git: devcontainer-test/does-not-exist\n' > "$dir/apm.yml"
-  out="$(post_create_in "$dir")" &&
-    grep -q 'WARNING: apm install failed' <<<"$out" &&
-    grep -q claude-md-management "$dir/home/.apm/apm.yml" &&
-    test -s "$dir/home/.apm/apm.lock.yaml"; ok=$?
-  [ "$ok" -eq 0 ] || echo "$out"
-  rm -rf "$dir"
-  return "$ok"
-}
-check "postCreate seeds ~/.apm and survives a failed project apm install" post_create_survives_apm_failure
 
 # With gh logged in and no SSH agent, postCreate sets gh up as git's
 # credential helper. It must land in ~/.gitconfig, which each rebuild
@@ -243,9 +223,8 @@ check "postCreate seeds ~/.apm and survives a failed project apm install" post_c
 gh_helper_stays_off_shared_volume() {
   local tmp ok
   tmp="$(mktemp -d)"
-  mkdir -p "$tmp/bin" "$tmp/home/.config/git" "$tmp/home/.apm"
+  mkdir -p "$tmp/bin" "$tmp/home/.config/git"
   : > "$tmp/home/.config/git/config"
-  printf 'name: empty\nversion: 1.0.0\n' > "$tmp/home/.apm/apm.yml" # no plugin download
   printf '#!/bin/sh\n[ "$1 $2" = "auth setup-git" ] && git config --global credential.helper gh-test\nexit 0\n' > "$tmp/bin/gh"
   chmod +x "$tmp/bin/gh"
   post_create_in "$tmp" PATH="$tmp/bin:$PATH" SSH_AUTH_SOCK='' >/dev/null
@@ -277,8 +256,7 @@ claude_code_from_cache() {
   v="${cached##*/claude-}"
   v="${v%-linux-*}"
   tmp="$(mktemp -d)"
-  mkdir -p "$tmp/home/.claude/devcontainer-cache" "$tmp/home/.apm"
-  printf 'name: empty\nversion: 1.0.0\n' > "$tmp/home/.apm/apm.yml" # no plugin download
+  mkdir -p "$tmp/home/.claude/devcontainer-cache"
   rx0="$(received_bytes)"
   ln -s "$cached" "$tmp/home/.claude/devcontainer-cache/" &&
     out="$(post_create_in "$tmp" CLAUDE_CODE_VERSION="$v")" &&
@@ -293,7 +271,7 @@ claude_code_from_cache() {
 }
 check "Claude Code installs from the cache" claude_code_from_cache
 
-for dir in "$HOME/.claude" "$HOME/.apm" "$HOME/.agents" "$HOME/.config/gh" "$HOME/.config/git" "$HOME/.local/share/mise" \
+for dir in "$HOME/.claude" "$HOME/.config/gh" "$HOME/.config/git" "$HOME/.local/share/mise" \
            "$HOME/.vscode-server/extensions" /commandhistory; do
   check "writable $dir" bash -c "touch '$dir/.write-test' && rm '$dir/.write-test'"
 done
