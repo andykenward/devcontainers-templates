@@ -5,7 +5,6 @@ A thin template on top of the prebuilt image `ghcr.io/andykenward/devcontainer-d
 - **mise**: manages Node.js (an LTS major pinned by the image, 26 in image `1`, with npm; pnpm or yarn when the project pins them, see [pnpm and yarn](#pnpm-and-yarn)) and any other runtime. A project's `mise.toml`, `.tool-versions`, `.nvmrc` or `.node-version` is installed on create.
 - **Claude Code CLI** (`claude`), installed fresh on every create (see [Claude Code versions](#claude-code-versions)), and the Claude Code VS Code extension
 - **GitHub CLI** (`gh`), with its agent skill for Claude Code at the matching version (see [The gh skill](#the-gh-skill))
-- **zizmor**: audits GitHub Actions workflows for security problems (`zizmor .`)
 - **Starship** prompt in bash and zsh (see [Prompt](#prompt))
 - zsh with Oh My Zsh, git, and the usual base image tools
 - VS Code extensions for GitHub pull requests, GitHub Actions and mise

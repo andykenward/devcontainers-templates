@@ -3,8 +3,7 @@
 # Keeps pinned dependencies current. Things installed from "latest" installers
 # (mise, Node patch releases, gh, Starship) are refreshed by the weekly image
 # rebuild in .github/workflows/build-image.yaml instead. Renovate (renovate.json)
-# covers what Dependabot can't read: mise.toml and the Dockerfile's Node major
-# and zizmor version.
+# covers what Dependabot can't read: mise.toml and the Dockerfile's Node major.
 #
 # The cooldown waits a week after a release before proposing it, so a
 # compromised or broken release has time to be caught and pulled.

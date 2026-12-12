@@ -8,7 +8,7 @@ name: Build image
 #   build caches from the previous release of the same major.
 # - Weekly: rebuilds the newest release of the current major and of the
 #   previous one, without the layer cache. The Dockerfile installs the base
-#   image's package updates, mise, gh, zizmor and Node patch releases at
+#   image's package updates, mise, gh, Starship and Node patch releases at
 #   whatever version is current, and Dependabot can't bump those, so this is
 #   how they refresh. The version tags move to the fresh build, so projects on
 #   `1` or `1.2` get those updates without a new release, and projects still
@@ -177,7 +177,7 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       # The template test against the image just pushed, before any tag points
-      # at it: rebuilds pick up new mise, Starship, gh, zizmor and Node releases
+      # at it: rebuilds pick up new mise, Starship, gh and Node releases
       # that no PR has tested, and the Dockerfile only checks --version. The
       # release's own test files hold a rebuild of the previous major to what
       # that release promised. A failure stops the digest upload below, so

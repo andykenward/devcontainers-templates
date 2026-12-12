@@ -1,4 +1,4 @@
-# Prebuilt dev image: mise (Node.js + any other runtimes), GitHub CLI, zizmor,
+# Prebuilt dev image: mise (Node.js + any other runtimes), GitHub CLI,
 # Starship prompt.
 # The Claude Code CLI is installed at create time by devcontainer-post-create.
 # Built and published by .github/workflows/build-image.yaml.
@@ -84,7 +84,8 @@ RUN set -eux; \
 # Node.js. It lives in ~/.config/mise/config.toml, so postCreate's
 # `mise install` also puts it on the project's mise volume. ~/.config/mise/mise.lock
 # locks it to the exact version installed here, for projects that set
-# locked = true (see zizmor below). Each image build writes a new one.
+# locked = true: mise then refuses global tools that no lockfile lists. Each
+# image build writes a new one.
 # Lock by tool name, not node@X.Y.Z: a lock entry only matches the specifier the
 # config asks for ("26"). The build's release-age cooldown still applies.
 #
@@ -114,21 +115,8 @@ RUN set -eux; \
     mise install starship@latest; \
     sudo install -m 755 "$(mise where starship@latest)/starship" /usr/local/bin/starship; \
     mise uninstall starship@latest; \
-    starship --version
-
-# zizmor (audits GitHub Actions workflows) in /usr/local, outside mise like
-# Starship, so a project with locked = true or a failed `mise install` can't
-# take it away. It comes after mise's shims on PATH, so a project that pins its
-# own zizmor gets that one. Renovate bumps the ARG under the "# renovate:" line,
-# 7 days after a release.
-# renovate: datasource=github-releases depName=zizmorcore/zizmor
-ARG ZIZMOR_VERSION=1.33.1
-RUN set -eux; \
-    mise install "zizmor@${ZIZMOR_VERSION}"; \
-    sudo install -m 755 "$(mise where "zizmor@${ZIZMOR_VERSION}")/zizmor" /usr/local/bin/zizmor; \
-    mise uninstall "zizmor@${ZIZMOR_VERSION}"; \
     mise cache clear; \
-    zizmor --version
+    starship --version
 
 # The Claude Code CLI is not in the image: devcontainer-post-create installs the
 # newest release into ~/.local/bin on every create, so projects never start on a
@@ -155,6 +143,6 @@ RUN set -eux; \
 # IMAGE_VERSION is passed by build-image.yaml; "dev" for local and test builds.
 ARG IMAGE_VERSION=dev
 LABEL org.opencontainers.image.title="devcontainer-dev" \
-      org.opencontainers.image.description="Dev container image: mise, GitHub CLI, zizmor, Starship; Claude Code installed on create" \
+      org.opencontainers.image.description="Dev container image: mise, GitHub CLI, Starship; Claude Code installed on create" \
       org.opencontainers.image.source="https://github.com/andykenward/devcontainers-templates" \
       org.opencontainers.image.version="${IMAGE_VERSION}"
