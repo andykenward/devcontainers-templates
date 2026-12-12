@@ -67,7 +67,7 @@ no_auto_trust() {
 untrusted_config_ignored() {
   local dir; dir="$(mktemp -d "$PWD/.untrusted-test.XXXXXX")"
   printf '[env]\nUNTRUSTED_TEST = "loaded"\n' > "$dir/mise.toml"
-  ! (cd "$dir" && MISE_YES=0 mise env -s bash 2>/dev/null | grep -q UNTRUSTED_TEST)
+  ! grep -q UNTRUSTED_TEST <<<"$(cd "$dir" && MISE_YES=0 mise env -s bash 2>/dev/null)"
   local ok=$?
   rm -rf "$dir"
   return "$ok"
@@ -80,17 +80,19 @@ check "config outside the project is not trusted" untrusted_config_ignored
 # The project's own config (test/dev/workspace, copied to the workspace root):
 # postCreate trusts it and installs what it asks for.
 node_major_is() { [ "$(node --version | cut -d. -f1)" = "v$1" ]; }
-mise_installed() { mise which "$1" | grep -q "^${MISE_DATA_DIR:-$HOME/.local/share/mise}/installs/"; }
-project_env_loaded() { mise env -s bash | grep -q 'DEVCONTAINER_TEST_ENV=trusted'; }
+mise_installed() { grep -q "^${MISE_DATA_DIR:-$HOME/.local/share/mise}/installs/" <<<"$(mise which "$1")"; }
+project_env_loaded() { grep -q 'DEVCONTAINER_TEST_ENV=trusted' <<<"$(mise env -s bash)"; }
 # Run here through `devcontainer exec`, whose environment comes from VS Code's
 # kind of user env probe: the project's Node must win over the image's.
 check "project .nvmrc picks the Node major" node_major_is "$(cat .nvmrc)"
 # Terminal shells still activate mise (env, hooks); `script` gives them a tty.
 # shellcheck disable=SC2016 # expand inside the shells
 mise_activated_in_terminal() {
-  script -qec "$1 -ic 'echo mise-shell=\$MISE_SHELL; node --version'" /dev/null |
-    tr -d '\r' | grep -qx "mise-shell=$1" || return 1
-  script -qec "$1 -ic 'node --version'" /dev/null | tr -d '\r' | grep -q "^v$(cat .nvmrc)\."
+  local out
+  out="$(script -qec "$1 -ic 'echo mise-shell=\$MISE_SHELL; node --version'" /dev/null | tr -d '\r')"
+  grep -qx "mise-shell=$1" <<<"$out" || return 1
+  out="$(script -qec "$1 -ic 'node --version'" /dev/null | tr -d '\r')"
+  grep -q "^v$(cat .nvmrc)\." <<<"$out"
 }
 check "mise activated in a zsh terminal"  mise_activated_in_terminal zsh
 check "mise activated in a bash terminal" mise_activated_in_terminal bash
@@ -122,11 +124,11 @@ project_starship_config() {
 # a child shell started after the file is created uses it.
 # shellcheck disable=SC2016 # expand inside the shells
 project_config_reaches_child_shell() {
-  local f ok
+  local f ok out
   f="$(project_config_path)" || return 1
   [ ! -e "$f" ] || return 1
-  F="$f" zsh -ic 'echo "add_newline = true" > "$F"; zsh -ic "echo starship-config=\${STARSHIP_CONFIG:-default}"' 2>/dev/null |
-    grep -qx "starship-config=$f"; ok=$?
+  out="$(F="$f" zsh -ic 'echo "add_newline = true" > "$F"; zsh -ic "echo starship-config=\${STARSHIP_CONFIG:-default}"' 2>/dev/null)"
+  grep -qx "starship-config=$f" <<<"$out"; ok=$?
   rm -f "$f"
   return "$ok"
 }
