@@ -4,7 +4,7 @@ My personal [dev container](https://containers.dev) setup: a **prebuilt image** 
 
 | Path | What |
 | --- | --- |
-| `images/dev/` | The prebuilt image (mise + Node, GitHub CLI, zizmor, Starship; Claude Code is installed on create), published as `ghcr.io/andykenward/devcontainer-dev` |
+| `images/dev/` | The prebuilt image (mise + Node, GitHub CLI, Starship; Claude Code is installed on create), published as `ghcr.io/andykenward/devcontainer-dev` |
 | `src/dev/` | The `dev` template, published as `ghcr.io/andykenward/devcontainers-templates/dev`. See [its README](src/dev/README.md) |
 | `test/dev/` | Checks that run inside a container created from the template |
 | `.devcontainer/` | Dev container for working on this repo (builds the image locally and adds Docker-in-Docker) |
@@ -30,7 +30,7 @@ The image and the template are versioned separately with [semver](https://semver
 
 How a change gets released:
 
-1. **PR titles follow [Conventional Commits](https://www.conventionalcommits.org)** (`feat(image): add zizmor`). PRs are squash-merged, so the title becomes the commit on `main`. `feat` makes a minor release, `fix`, `perf` and `deps` a patch release, and `!` (`feat!:`) a major one. `docs`, `chore`, `ci` and the like don't release. See [CLAUDE.md](CLAUDE.md) for the full list.
+1. **PR titles follow [Conventional Commits](https://www.conventionalcommits.org)** (`feat(image): add the starship prompt`). PRs are squash-merged, so the title becomes the commit on `main`. `feat` makes a minor release, `fix`, `perf` and `deps` a patch release, and `!` (`feat!:`) a major one. `docs`, `chore`, `ci` and the like don't release. See [CLAUDE.md](CLAUDE.md) for the full list.
 2. **release-please keeps a Release PR open** with the next versions and changelog entries.
 3. **Merging the Release PR releases:** it tags the version(s), creates GitHub Releases, builds and pushes the image, then publishes the template.
 
@@ -43,7 +43,7 @@ The Dockerfile pins the base image tag and the Node major, but installs the base
 Two things follow from that:
 
 - A version tag is not a fixed build. `1.0.0` means release 1.0.0 as last built. To pin an exact build, use its dated tag, such as `1.2.3-2026-11-07`. A rebuild of the same release on the same day replaces it.
-- `1` promises no breaking change to the image itself. A rebuild can still move mise or Starship to a new major, since those follow their own releases. Tools installed through mise (Node patches, Starship) wait 7 days after a release. zizmor is pinned to an exact version that Renovate bumps, 7 days after each release. Node is pinned to a major so a new LTS line only arrives with a new image major.
+- `1` promises no breaking change to the image itself. A rebuild can still move mise or Starship to a new major, since those follow their own releases. Tools installed through mise (Node patches, Starship) wait 7 days after a release. Node is pinned to a major so a new LTS line only arrives with a new image major.
 
 ## Workflows
 

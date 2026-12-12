@@ -46,7 +46,6 @@ usr_bin_git_is_newer() {
   /usr/bin/git --version
 }
 check "/usr/bin/git is the newer git" usr_bin_git_is_newer
-check "zizmor" zizmor --version
 # The Claude Code cache in postCreate reads release manifests and unpacks builds.
 check "jq"     jq --version
 check "zstd"   zstd --version
@@ -186,22 +185,20 @@ gh_skill_matches_gh() {
 }
 check "gh agent skill matches the gh version" gh_skill_matches_gh
 
-# zizmor is in /usr/local, not a mise shim, and it and Node run in a
-# project whose mise.toml sets locked = true (see the image Dockerfile). The
-# test project doesn't pin zizmor.
-check "zizmor outside mise" test "$(command -v zizmor)" = /usr/local/bin/zizmor
-locked_project_runs_tools() {
+# The image's Node runs in a project whose mise.toml sets locked = true (see the
+# image Dockerfile).
+locked_project_runs_node() {
   local dir ok
   # Outside the workspace, whose own mise.toml and .nvmrc would apply too.
   dir="$(mktemp -d)"
   printf '[settings]\nlocked = true\n' > "$dir/mise.toml"
   mise trust --quiet "$dir"
-  (cd "$dir" && node --version && npm --version && zizmor --version); ok=$?
+  (cd "$dir" && node --version && npm --version); ok=$?
   mise trust --untrust --quiet "$dir" 2>/dev/null
   rm -rf "$dir"
   return "$ok"
 }
-check "global tools run in a locked mise project" locked_project_runs_tools
+check "global Node runs in a locked mise project" locked_project_runs_node
 
 # Runs postCreate from folder $1, with HOME and the Claude dir in $1/home so it
 # can't touch the real volumes. The bad CLAUDE_CODE_VERSION skips the Claude
