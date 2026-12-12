@@ -9,8 +9,6 @@ gid="$(id -g)"
 # user's UID, may be owned by someone else. Fix ownership so tools can write.
 for dir in \
   "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" \
-  "$HOME/.apm" \
-  "$HOME/.agents" \
   "$HOME/.config/gh" \
   "$HOME/.config/git" \
   "${MISE_DATA_DIR:-$HOME/.local/share/mise}" \
@@ -132,39 +130,14 @@ prune_claude_cache 2
 # And downloads that a stopped create left behind.
 find "$claude_cache" -maxdepth 1 -name '.download.*' -mmin +60 -delete 2>/dev/null || true
 
-# Claude Code plugins and agent skills via APM: the user's own list in
-# ~/.apm/apm.yml (shared volume, at the commits its lockfile pins), then the
-# project's apm.yml if it has one. Outside CI a plain install also keeps the
-# project's locked commits, and unlike --frozen works before a lockfile exists.
-# Start a missing list from the image's default. The image keeps it outside
-# the volume, so a volume that an older image first mounted (empty) gets it.
-if [ ! -e "$HOME/.apm/apm.yml" ]; then
-  echo "Starting your APM list from the image's default (~/.apm/apm.yml)"
-  cp /usr/local/share/devcontainer/apm/apm.yml /usr/local/share/devcontainer/apm/apm.lock.yaml "$HOME/.apm/" ||
-    echo "WARNING: could not create ~/.apm/apm.yml" >&2
-fi
-
 # The image's gh agent skill, which matches its gh (see "The gh skill" in the
 # README). A real directory there is the user's own copy and is left alone.
 gh_skill_link="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/gh"
 if [ "${DEVCONTAINER_GH_SKILL:-true}" != false ] &&
   { [ -L "$gh_skill_link" ] || [ ! -e "$gh_skill_link" ]; }; then
   mkdir -p "$(dirname "$gh_skill_link")" &&
-    ln -sfn /usr/local/share/devcontainer/gh-skill/.claude/skills/gh "$gh_skill_link" ||
+    ln -sfn /usr/local/share/devcontainer/gh-skill/gh "$gh_skill_link" ||
     echo "WARNING: could not link the gh agent skill into $gh_skill_link" >&2
-fi
-
-if [ -f "$HOME/.apm/apm.yml" ]; then
-  echo "Installing your APM packages (~/.apm/apm.yml)"
-  if apm install --global; then
-    if [ -f "$HOME/.apm/apm.lock.yaml" ]; then apm outdated --global || true; fi
-  else
-    echo "WARNING: apm install -g failed. Fix ~/.apm/apm.yml, then run apm install -g." >&2
-  fi
-fi
-if [ -f apm.yml ]; then
-  echo "Installing the project's APM packages (apm.yml)"
-  apm install || echo "WARNING: apm install failed. Fix apm.yml, then run apm install." >&2
 fi
 
 # Let git use gh's credentials for HTTPS remotes when gh is logged in, unless

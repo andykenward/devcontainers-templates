@@ -28,7 +28,7 @@
     },
     "volumePrefix": {
       "type": "string",
-      "description": "Prefix for the shared volumes (Claude Code, GitHub CLI, git config, APM plugins and skills). Containers using the same prefix share logins:",
+      "description": "Prefix for the shared volumes (Claude Code, GitHub CLI, git config). Containers using the same prefix share logins:",
       "proposals": [
         "devcontainer"
       ],
