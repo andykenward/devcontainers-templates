@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
 
       # Installs the tools in mise.toml and runs the same lint task as locally.
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.12.3 # bumped by Renovate (renovate.json)
 
@@ -43,7 +43,7 @@ jobs:
           persist-credentials: false
 
       # Provides the devcontainer CLI from mise.toml.
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.12.3 # bumped by Renovate (renovate.json)
 
